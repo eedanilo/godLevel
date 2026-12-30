@@ -16,6 +16,9 @@ from decimal import Decimal
 import json
 import time
 
+from app.core.database import close_db_pool
+from app.core.migrations import create_indexes
+
 # Configuração
 # Conectar ao PostgreSQL no Docker
 # IMPORTANTE: Usar 127.0.0.1 em vez de localhost para garantir conexão ao Docker
@@ -42,8 +45,11 @@ async def lifespan(app: FastAPI):
         max_size=10,
         command_timeout=60
     )
+    # Índices e pool usados pelas rotas de análise avançada
+    await create_indexes()
     yield
-    # Fechar pool
+    # Fechar pools
+    await close_db_pool()
     if db_pool:
         await db_pool.close()
 
@@ -59,6 +65,10 @@ app = FastAPI(
 from app.api.routes import auth
 app.include_router(auth.router)
 from app.api.routes.auth import get_current_user
+
+# Rotas de análise avançada (/api/explore)
+from app.api.routes import explore_routes
+app.include_router(explore_routes.router)
 
 # CORS - Permitir requisições do frontend (local e Vercel)
 app.add_middleware(
@@ -1580,18 +1590,19 @@ async def get_insights(
                     c.customer_name,
                     COUNT(DISTINCT s.id) as total_orders,
                     MAX(s.created_at)::date as last_order_date,
-                    (${3}::date - MAX(s.created_at)::date)::integer as days_since_last_order
+                    (${2}::date - MAX(s.created_at)::date)::integer as days_since_last_order
                 FROM customers c
                 JOIN sales s ON s.customer_id = c.id AND s.sale_status_desc = 'COMPLETED'
                 WHERE c.id IS NOT NULL
                 GROUP BY c.id, c.customer_name
                 HAVING COUNT(DISTINCT s.id) >= 3
-                AND MAX(s.created_at) < ${3}::date
+                AND MAX(s.created_at) < ${1}::date
                 ORDER BY days_since_last_order DESC
                 LIMIT 10
             """
-            churn_cutoff = (current_end_obj - timedelta(days=1)) - timedelta(days=30)
-            churn_customers = await conn.fetch(churn_query, current_start_obj, current_end_obj, churn_cutoff)
+            period_end = current_end_obj - timedelta(days=1)
+            churn_cutoff = period_end - timedelta(days=30)
+            churn_customers = await conn.fetch(churn_query, churn_cutoff, period_end)
             
             if churn_customers:
                 churn_count = len(churn_customers)

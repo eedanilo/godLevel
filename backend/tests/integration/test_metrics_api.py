@@ -116,8 +116,8 @@ async def test_invalid_limit():
                 "end_date": "2025-05-31"
             }
         )
-        # Should either clamp to max or return 400
-        assert response.status_code in [200, 400]
+        # FastAPI rejeita o valor pela validação do parâmetro
+        assert response.status_code == 422
 
 
 @pytest.mark.asyncio

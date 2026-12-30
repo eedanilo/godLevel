@@ -214,13 +214,7 @@ class ExploreRepository(BaseRepository):
             FROM sales
             WHERE {where_sql}
             GROUP BY discount_range
-            ORDER BY 
-                CASE discount_range
-                    WHEN 'No Discount' THEN 1
-                    WHEN 'Low (≤R$10)' THEN 2
-                    WHEN 'Medium (R$10-30)' THEN 3
-                    ELSE 4
-                END
+            ORDER BY MIN(total_discount)
         """
         
         # Day of week pattern
@@ -284,7 +278,8 @@ class ExploreRepository(BaseRepository):
             ORDER BY avg_production_time
         """
         
-        # Channel performance
+        # Channel performance (sales e channels têm created_at, então o prefixo é necessário)
+        channel_where_sql = " AND ".join(f"s.{condition}" for condition in conditions)
         query5 = f"""
             SELECT 
                 ch.name as channel_name,
@@ -296,7 +291,7 @@ class ExploreRepository(BaseRepository):
                 COUNT(CASE WHEN s.delivery_fee > 0 THEN 1 END) as delivery_orders
             FROM sales s
             JOIN channels ch ON ch.id = s.channel_id
-            WHERE {where_sql}
+            WHERE {channel_where_sql}
             GROUP BY ch.id, ch.name, ch.type
             ORDER BY total_revenue DESC
         """
@@ -321,13 +316,13 @@ class ExploreRepository(BaseRepository):
             WITH customer_cohorts AS (
                 SELECT 
                     c.id as customer_id,
-                    DATE_TRUNC('month', MIN(s.created_at)) as cohort_month,
+                    DATE_TRUNC('month', MIN(MIN(s.created_at)) OVER (PARTITION BY c.id)) as cohort_month,
                     DATE_TRUNC('month', s.created_at) as order_month,
                     COUNT(DISTINCT s.id) as orders
                 FROM customers c
                 JOIN sales s ON s.customer_id = c.id
                 WHERE s.sale_status_desc = 'COMPLETED'
-                AND s.created_at >= CURRENT_DATE - INTERVAL '12 months'
+                AND s.created_at >= (SELECT MAX(created_at)::date FROM sales) - INTERVAL '12 months'
                 GROUP BY c.id, DATE_TRUNC('month', s.created_at)
             ),
             cohort_sizes AS (
@@ -414,7 +409,7 @@ class ExploreRepository(BaseRepository):
                     SUM(total_amount)::numeric as revenue,
                     AVG(total_amount)::numeric as avg_ticket
                 FROM sales
-                WHERE created_at >= CURRENT_DATE - $1::interval
+                WHERE created_at >= (SELECT MAX(created_at)::date FROM sales) - $1::interval
                 AND sale_status_desc = 'COMPLETED'
                 GROUP BY DATE(created_at)
                 ORDER BY date
@@ -443,7 +438,7 @@ class ExploreRepository(BaseRepository):
             ORDER BY date DESC
         """
         
-        results = await self.execute_query(query, f"{days_back} days")
+        results = await self.execute_query(query, timedelta(days=days_back))
         
         anomalies = []
         normal_days = []
@@ -520,7 +515,7 @@ class ExploreRepository(BaseRepository):
                 JOIN products p2 ON p2.id = ps2.product_id
                 JOIN sales s ON s.id = ps1.sale_id
                 WHERE s.sale_status_desc = 'COMPLETED'
-                AND s.created_at >= CURRENT_DATE - INTERVAL '90 days'
+                AND s.created_at >= (SELECT MAX(created_at)::date FROM sales) - INTERVAL '90 days'
                 GROUP BY ps1.product_id, p1.name, ps2.product_id, p2.name
             ),
             product_counts AS (
@@ -532,14 +527,14 @@ class ExploreRepository(BaseRepository):
                 JOIN products p ON p.id = ps.product_id
                 JOIN sales s ON s.id = ps.sale_id
                 WHERE s.sale_status_desc = 'COMPLETED'
-                AND s.created_at >= CURRENT_DATE - INTERVAL '90 days'
+                AND s.created_at >= (SELECT MAX(created_at)::date FROM sales) - INTERVAL '90 days'
                 GROUP BY ps.product_id, p.name
             ),
             total_orders AS (
                 SELECT COUNT(DISTINCT id) as total
                 FROM sales
                 WHERE sale_status_desc = 'COMPLETED'
-                AND created_at >= CURRENT_DATE - INTERVAL '90 days'
+                AND created_at >= (SELECT MAX(created_at)::date FROM sales) - INTERVAL '90 days'
             )
             SELECT 
                 pp.product_a_name,
@@ -638,13 +633,13 @@ class ExploreRepository(BaseRepository):
                 SUM(total_amount)::numeric as revenue,
                 AVG(total_amount)::numeric as avg_ticket
             FROM sales
-            WHERE created_at >= CURRENT_DATE - $1::interval
+            WHERE created_at >= (SELECT MAX(created_at)::date FROM sales) - $1::interval
             AND sale_status_desc = 'COMPLETED'
             GROUP BY DATE(created_at)
             ORDER BY date
         """
         
-        results = await self.execute_query(query, f"{days_back} days")
+        results = await self.execute_query(query, timedelta(days=days_back))
         
         if len(results) < 7:
             raise ValueError("Not enough data for trend analysis")

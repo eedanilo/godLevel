@@ -71,7 +71,7 @@ Antes de começar, certifique-se de ter instalado:
 
 ```bash
 git clone https://github.com/eedanilo/godLevel.git
-cd godLevel/nola-god-level
+cd godLevel
 ```
 
 ### 2. Configurar e Iniciar o Ambiente
@@ -85,22 +85,21 @@ chmod +x start.sh
 ```
 
 Este script irá:
-- Iniciar o PostgreSQL em um container Docker
-- Gerar 500.000+ vendas de teste (6 meses, 50 lojas, múltiplos canais)
-- Aguardar a conclusão da geração de dados
-- Exibir informações de acesso
+- Apagar o banco local do projeto, se existir, e iniciar um PostgreSQL novo
+- Gerar as vendas de teste (6 meses a partir de maio de 2025, 50 lojas, 6 canais)
+- Iniciar a API e o front-end
 
 **Ou manualmente:**
 
 ```bash
-# Iniciar apenas o banco de dados e gerador de dados
-docker-compose up -d postgres data-generator
+# Iniciar o banco
+docker compose up -d postgres
 
-# Aguardar a geração de dados (pode levar alguns minutos)
-# Verifique os logs: docker-compose logs -f data-generator
+# Gerar os dados (pode levar vários minutos)
+docker compose run --rm data-generator
 
-# Quando a geração terminar, inicie backend e frontend
-docker-compose up -d backend frontend
+# Iniciar API e front-end
+docker compose up -d --build backend frontend
 ```
 
 #### Opção B: Executar Localmente (Desenvolvimento)
@@ -194,7 +193,7 @@ O projeto inclui um gerador de dados que cria:
 ## 🗂️ Estrutura do Projeto
 
 ```
-nola-god-level/
+godLevel/
 ├── backend/                 # API FastAPI
 │   ├── app/
 │   │   ├── api/
@@ -413,12 +412,16 @@ Veja mais detalhes em [DEPLOY.md](./DEPLOY.md)
 cd backend
 
 # Instalar dependências de teste
-pip install -r requirements.txt pytest pytest-asyncio
+pip install -r requirements.txt
 
-# Executar testes
+# Testes unitários (não precisam de banco)
+pytest tests/unit
+
+# Todos os testes (os de integração usam o PostgreSQL com os dados gerados)
 pytest tests/
 
 # Executar testes com coverage
+pip install pytest-cov
 pytest tests/ --cov=app --cov-report=html
 ```
 

@@ -2,6 +2,7 @@
 Base repository with prepared statements support
 """
 import asyncpg
+from asyncpg.prepared_stmt import PreparedStatement
 from typing import Dict, Optional, Any
 from contextlib import asynccontextmanager
 from app.core.database import get_db_pool
@@ -14,9 +15,9 @@ class PreparedStatements:
     """Cache prepared statements per connection"""
     
     def __init__(self):
-        self.statements: Dict[str, asyncpg.PreparedStatement] = {}
+        self.statements: Dict[str, PreparedStatement] = {}
     
-    async def prepare(self, conn: asyncpg.Connection, name: str, query: str) -> asyncpg.PreparedStatement:
+    async def prepare(self, conn: asyncpg.Connection, name: str, query: str) -> PreparedStatement:
         """Prepare a statement or return cached one"""
         cache_key = f"{id(conn)}_{name}"
         

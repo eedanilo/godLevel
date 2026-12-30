@@ -201,7 +201,7 @@ curl -X POST http://localhost:8000/api/query \
 ## 📁 Estrutura do Projeto
 
 ```
-nola-god-level/
+godLevel/
 ├── backend/                 # API FastAPI
 │   ├── main.py             # Aplicação principal
 │   ├── requirements.txt    # Dependências Python
