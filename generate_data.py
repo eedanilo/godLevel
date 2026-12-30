@@ -306,13 +306,14 @@ def generate_customers(conn, num_customers=10000):
     return customer_ids
 
 
-def generate_sales(conn, stores, channels, products, items, option_groups, customers, months=6):
+def generate_sales(conn, stores, channels, products, items, option_groups, customers, months=6, start_date=None):
     """Generate sales with realistic patterns"""
     print(f"Generating sales for {months} months...")
     
     cursor = conn.cursor()
-    start_date = datetime.now() - timedelta(days=30 * months)
-    end_date = datetime.now()
+    if start_date is None:
+        start_date = datetime.now() - timedelta(days=30 * months)
+    end_date = start_date + timedelta(days=30 * months)
     
     # Anomalies
     anomaly_week = start_date + timedelta(days=random.randint(30, 60))
@@ -672,6 +673,9 @@ def main():
     parser.add_argument('--items', type=int, default=200, help='Number of items/complements')
     parser.add_argument('--customers', type=int, default=10000, help='Number of customers')
     parser.add_argument('--months', type=int, default=6, help='Months of sales data')
+    parser.add_argument('--start-date', default='2025-05-01',
+                       type=lambda value: datetime.strptime(value, '%Y-%m-%d'),
+                       help='First day of sales data (YYYY-MM-DD). The dashboard opens on May 2025')
     
     args = parser.parse_args()
     
@@ -693,7 +697,7 @@ def main():
         
         total_sales = generate_sales(
             conn, stores, channels, products, items, 
-            option_groups, customers, args.months
+            option_groups, customers, args.months, args.start_date
         )
         
         create_indexes(conn)

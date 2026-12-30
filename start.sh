@@ -29,21 +29,15 @@ echo "✅ Verificando dados gerados..."
 COUNT=$(docker compose exec -T postgres psql -U challenge challenge_db -t -c 'SELECT COUNT(*) FROM sales;' | xargs)
 echo "📈 $COUNT vendas geradas"
 
-# 4. Instruções finais
+# 4. Subir API e front-end
+echo "🌐 Subindo API e front-end..."
+if ! docker compose up -d --build backend frontend; then
+    echo "❌ Falha ao subir API ou front-end. Veja: docker compose logs"
+    exit 1
+fi
+
 echo ""
 echo "✅ Setup completo!"
-echo ""
-echo "Para iniciar o backend:"
-echo "  cd backend"
-echo "  pip install -r requirements.txt"
-echo "  uvicorn main:app --reload"
-echo ""
-echo "Para iniciar o frontend:"
-echo "  cd frontend"
-echo "  npm install"
-echo "  npm run dev"
-echo ""
-echo "Backend: http://localhost:8000"
 echo "Frontend: http://localhost:3000"
+echo "API:      http://localhost:8000"
 echo "API Docs: http://localhost:8000/docs"
-

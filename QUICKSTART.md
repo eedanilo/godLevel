@@ -6,8 +6,8 @@ ATENÇÃO: essa é uma sugestão de setup, não é obrigatório que se rode dess
 
 ```bash
 # 1. Clone
-git clone https://github.com/lucasvieira94/nola-god-level.git
-cd nola-god-level
+git clone https://github.com/eedanilo/godLevel.git
+cd godLevel
 
 
 docker compose down -v 2>/dev/null || true
